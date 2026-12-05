@@ -1,0 +1,9 @@
+# NCI SEER Data Use Agreement (DUA) forbids redistributing individual-level case listings
+SEER_NBS.csv
+*.csv
+
+# OS & Python artifacts
+.DS_Store
+__pycache__/
+*.pyc
+.venv/

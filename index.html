@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pediatric Neuroblastoma ML Risk Stratification · SEER (2000–2022)</title>
+  <meta name="description" content="Explainable LightGBM + TreeSHAP 5-year survival risk stratification model for pediatric neuroblastoma based on SEER Registry Data (2000–2022), companion to neuroblastoma.netlify.app." />
+  <link rel="stylesheet" href="assets/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="#top" class="brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span>SEER Neuroblastoma · Risk Stratification</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="#calculator">Calculator &amp; SHAP</a>
+        <a href="#validation">Survival &amp; Validation</a>
+        <a href="#interactions">Age &times; Stage</a>
+        <a href="#literature">Literature Context</a>
+        <a href="#cohort">Table 1 &amp; Methods</a>
+      </nav>
+      <span class="badge-ruo">Research Use Only</span>
+    </div>
+  </header>
+
+  <section id="top" class="hero">
+    <div class="hero-inner">
+      <div class="hero-kicker">SEER Registry Analysis (2000–2022) · ICD-O-3 9500/3 · ESMO 2025 (1737eP)</div>
+      <h1>Explainable Risk Stratification in Pediatric Neuroblastoma</h1>
+      <p class="hero-sub">
+        Self-contained, client-side 5-year survival prediction and exact TreeSHAP interpretability trained on SEER pediatric neuroblastoma cases (2000–2022; 3,313 tumor records, 3,284 unique patients) using harmonized staging and strictly diagnosis-time predictors.
+      </p>
+
+      <div class="audit-banner" style="border-left-color:#2dd4bf;">
+        <div>
+          <strong>Companion Web System &amp; Study Context:</strong> J. Song, C. Kim, M. Rossip, H. Ku, A. Freiberg (Penn State College of Medicine / University of Pennsylvania). Companion full-variable clinical interface hosted at <a href="https://neuroblastoma.netlify.app/" target="_blank" rel="noopener noreferrer">neuroblastoma.netlify.app</a>; this GitHub Pages portal provides precomputed client-side LightGBM + TreeSHAP inference, Kaplan–Meier validation, and decision curve analysis directly in the browser.
+        </div>
+        <a href="https://neuroblastoma.netlify.app/" target="_blank" rel="noopener noreferrer">Open Companion App &nearr;</a>
+      </div>
+
+      <div id="hero-kpis" class="kpi-grid"></div>
+    </div>
+  </section>
+
+  <main class="container">
+    <div id="app-error" class="card" style="display:none;border-color:#dc2626;color:#991b1b;margin-bottom:1.5rem;"></div>
+
+    <!-- SECTION 1: CALCULATOR & SHAP -->
+    <section id="calculator" class="section">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">Interactive Risk Calculator &amp; Exact TreeSHAP Waterfall</h2>
+          <p class="section-desc">
+            Select diagnosis-time clinical parameters to compute calibrated 5-year overall survival probabilities across LightGBM, Random Forest, and Logistic Regression, alongside exact additive log-odds SHAP contributions.
+          </p>
+        </div>
+      </div>
+
+      <div class="grid-calc">
+        <div class="card">
+          <h3 class="card-title">Diagnosis-Time Patient Profile</h3>
+          <p class="card-sub">Curated strictly from variables available prior to treatment initiation in SEER (2000–2022).</p>
+          <div id="preset-bar" class="preset-bar"></div>
+          <div id="calc-fields"></div>
+        </div>
+
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.75rem;flex-wrap:wrap;">
+            <div>
+              <h3 class="card-title">Predicted 5-Year Survival &amp; SHAP Attribution</h3>
+              <p class="card-sub">Out-of-sample risk tiering derived from training cross-validation tertiles.</p>
+            </div>
+            <div style="display:flex;gap:0.4rem;">
+              <button type="button" id="btn-print" class="btn-chip">Print Report</button>
+              <button type="button" id="btn-export" class="btn-chip">Export JSON</button>
+            </div>
+          </div>
+
+          <div class="result-top">
+            <div id="calc-gauge" class="gauge-wrap"></div>
+            <div>
+              <div id="calc-risk-pill" class="risk-pill"></div>
+              <div id="calc-consensus" class="consensus-grid"></div>
+            </div>
+          </div>
+
+          <div id="calc-strata" class="strata-callout"></div>
+
+          <div style="margin-top:1rem;">
+            <div style="font-size:0.84rem;font-weight:700;color:#0b1f3a;margin-bottom:0.25rem;">
+              Exact TreeSHAP Explanation (Log-Odds Decomposition)
+            </div>
+            <div style="font-size:0.76rem;color:#64748b;margin-bottom:0.4rem;">
+              Green bars increase predicted 5-year survival relative to cohort baseline; red bars decrease survival. Error vs LightGBM logit &le; 7.1&times;10<sup>&minus;15</sup>.
+            </div>
+            <div id="shap-waterfall" class="svg-host"></div>
+          </div>
+
+          <div class="disclaimer-box">
+            <strong>Clinical Scope Note:</strong> SEER does not capture INRG biological markers (<em>MYCN</em> amplification, 11q aberration, DNA ploidy, or Shimada histology). This tool is for epidemiological research and decision-support exploration, complementing <a href="https://neuroblastoma.netlify.app/" target="_blank" rel="noopener noreferrer" style="color:#92400e;font-weight:700;">neuroblastoma.netlify.app</a>.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 2: KAPLAN-MEIER & VALIDATION -->
+    <section id="validation" class="section">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">Survival Stratification &amp; Model Validation</h2>
+          <p class="section-desc">
+            Kaplan–Meier overall survival across ML-defined risk tertiles and clinical strata, paired with discrimination, calibration, decision curve analysis, and multivariable Cox regression.
+          </p>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:1.25rem;">
+        <div class="km-toolbar">
+          <div>
+            <h3 class="card-title">Kaplan–Meier 10-Year Survival Curves (Deduplicated Cohort)</h3>
+            <p class="card-sub" style="margin-bottom:0;">Switch strata to compare ML risk tiers against clinical, demographic, and era survival trajectories.</p>
+          </div>
+          <div style="display:flex;align-items:center;gap:0.85rem;flex-wrap:wrap;">
+            <span id="km-logrank" class="km-meta-pill mono"></span>
+            <label class="toggle-label">
+              <input type="checkbox" id="km-ci-toggle" checked />
+              Show 95% CI Bands
+            </label>
+          </div>
+        </div>
+
+        <div id="km-tabs" class="tab-bar"></div>
+        <div id="km-hover-readout" style="font-size:0.8rem;color:#475569;min-height:1.35rem;margin-bottom:0.45rem;">
+          Hover over the survival plot to inspect survival probability at any follow-up month.
+        </div>
+        <div id="km-chart" class="svg-host"></div>
+        <div id="km-legend" style="margin:0.65rem 0 0.85rem;"></div>
+        <div id="km-at-risk" class="table-wrap"></div>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:1.25rem;">
+        <div class="card">
+          <h3 class="card-title">Hold-Out Test ROC Curves (n=627)</h3>
+          <p class="card-sub">25% stratified hold-out validation following 5-fold cross-validation (n=1,880).</p>
+          <div id="roc-chart" class="svg-host"></div>
+          <div id="roc-legend" style="margin-top:0.5rem;"></div>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title">Probability Calibration Curve (LightGBM)</h3>
+          <p class="card-sub">Predicted 5-year survival vs observed fraction across 8 quantile bins (Brier = 0.157).</p>
+          <div id="cal-chart" class="svg-host"></div>
+          <div style="font-size:0.78rem;color:#64748b;margin-top:0.5rem;">
+            Native unweighted LightGBM preserves calibrated survival probabilities without class-weight distortion.
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:1.25rem;">
+        <div class="card">
+          <h3 class="card-title">Model Benchmark Comparison</h3>
+          <p class="card-sub">Balanced accuracy for LightGBM evaluated at OOF Youden threshold (0.656). Test Harrell&apos;s C-index = <span id="cindex-badge" class="mono"></span>.</p>
+          <div id="model-table" class="table-wrap"></div>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title">Multivariable Cox Proportional Hazards (Test Set)</h3>
+          <p class="card-sub">ML Survival Score remains independently prognostic after adjusting for age, distant stage, and sex.</p>
+          <div id="cox-table" class="table-wrap"></div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3 class="card-title">Decision Curve Analysis (5-Year Mortality Risk)</h3>
+          <p class="card-sub">Net clinical benefit across threshold probabilities (5%–55% mortality risk) vs Stage-only and Treat-All strategies.</p>
+          <div id="dca-chart" class="svg-host"></div>
+          <div id="dca-legend" style="margin-top:0.45rem;font-size:0.78rem;color:#475569;"></div>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title">Ablation, Horizon AUCs &amp; Sensitivity Analyses</h3>
+          <p class="card-sub">Incremental discrimination over single predictors, time-horizon AUCs, collinearity (VIF), and cohort exclusions.</p>
+          <div id="sensitivity-table" class="table-wrap"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 3: GLOBAL SHAP & INTERACTIONS -->
+    <section id="interactions" class="section">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">Global SHAP Importance &amp; Age &times; Stage Biology</h2>
+          <p class="section-desc">
+            Harmonized SEER Stage and Infancy (&lt;1 year) act as co-dominant prognostic drivers with strong non-additive biological interactions across age strata.
+          </p>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3 class="card-title">Global Feature Importance (Click Feature to Inspect)</h3>
+          <p class="card-sub">Mean absolute TreeSHAP log-odds contribution on the hold-out test set (n=627).</p>
+          <div id="shap-global-bars" style="margin-bottom:1rem;"></div>
+          <div id="shap-cat-detail" class="table-wrap"></div>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title">Age &times; Stage Survival &amp; SHAP Interaction Matrix</h3>
+          <p class="card-sub">Observed 5-year KM OS, mean predicted survival, and mean Stage SHAP across age strata (N=3,272).</p>
+          <div id="age-stage-heatmap"></div>
+          <div class="strata-callout" style="margin-top:0.85rem;">
+            <strong>Biological Interaction Insight:</strong> Distant metastatic disease carries an <strong>83.9%</strong> 5-year KM OS in infants (&lt;1 year, n=516, reflecting favorable MS/4S-like biology), dropping to <strong>58.1%</strong> at 1–4 years, <strong>54.4%</strong> at 5–9 years, <strong>38.5%</strong> at 10–14 years, and <strong>28.2%</strong> at 15–19 years.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 4: LITERATURE CONTEXT -->
+    <section id="literature" class="section">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">External Literature Context (USCS/NPCR, COG &amp; INRG)</h2>
+          <p class="section-desc">
+            Population-level SEER findings contextualized alongside published national registry and cooperative-group neuroblastoma cohorts.
+          </p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div id="literature-table" class="table-wrap"></div>
+      </div>
+    </section>
+
+    <!-- SECTION 5: TABLE 1 & METHODOLOGY -->
+    <section id="cohort" class="section">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">Cohort Characteristics (Table 1) &amp; Harmonization</h2>
+          <p class="section-desc">
+            Patient-deduplicated summary statistics (3,284 unique Patient IDs from 3,313 SEER records) with Wilson 95% confidence intervals and 5-year Kaplan–Meier overall and cause-specific survival.
+          </p>
+        </div>
+      </div>
+
+      <div class="grid-cohort">
+        <div class="card">
+          <h3 class="card-title">Table 1: Cohort Demographics, Tumor Characteristics &amp; Era Survival</h3>
+          <p class="card-sub">12 DCO/autopsy-only records lack survival months and are excluded from KM survival estimates (N=3,272).</p>
+          <div id="table1-host" class="table-wrap"></div>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title">Stage Harmonization &amp; Pipeline Provenance</h3>
+          <p class="card-sub">Unifying SEER longitudinal staging schemas across 2000–2022.</p>
+          <p style="font-size:0.86rem;color:#334155;margin-top:0;">
+            Because SEER transitioned staging schemas across 2000–2022, harmonizing sequentially (<code>Combined Summary Stage 2004+</code> &rarr; <code>Summary Stage 2000</code> &rarr; <code>SEER Historic Stage A</code>) yields <strong>100.0% exact agreement</strong> on 557 overlapping records and achieves <strong>94.3%</strong> valid stage coverage across the entire 22-year cohort.
+          </p>
+          <div style="font-size:0.78rem;font-weight:700;text-transform:uppercase;color:#64748b;margin:0.85rem 0 0.45rem;">
+            Stage Source Breakdown (N=3,284 Patients)
+          </div>
+          <div id="stage-provenance" class="consensus-grid" style="grid-template-columns:repeat(2,minmax(0,1fr));"></div>
+
+          <div style="font-size:0.78rem;font-weight:700;text-transform:uppercase;color:#64748b;margin:1.1rem 0 0.45rem;">
+            Bivariate Chi-Square Associations (N=3,284)
+          </div>
+          <div id="bivariate-table" class="table-wrap" style="margin-bottom:1rem;"></div>
+
+          <div style="font-size:0.78rem;font-weight:700;text-transform:uppercase;color:#64748b;margin:1.1rem 0 0.45rem;">
+            Reproducibility &amp; SEER DUA Compliance
+          </div>
+          <ul style="margin:0;padding-left:1.15rem;font-size:0.84rem;color:#334155;line-height:1.6;">
+            <li><strong>Zero Treatment Leakage:</strong> Primary calculator excludes surgery, radiation, chemotherapy, sequence codes, diagnosis era, and cause-of-death fields.</li>
+            <li><strong>Follow-Up Censoring Guard:</strong> Binary 5-year training cohort (<code>n=2,507</code>) includes patients with &ge;60 months follow-up or death &le;60 months; risk tertiles are validated on both hold-out test (<code>n=627</code>) and full cohort (<code>n=3,272</code>).</li>
+            <li><strong>NCI SEER DUA Protection:</strong> Raw case listings are excluded via <code>.gitignore</code>, and sub-cell counts &lt;11 are suppressed in public outputs.</li>
+            <li><strong>Open Reproducible Pipeline:</strong> All bundles regenerate deterministically via <code>scripts/train_and_export.py</code>.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <div>SEER Pediatric Neuroblastoma Risk Stratification · Companion to <a href="https://neuroblastoma.netlify.app/" target="_blank" rel="noopener noreferrer">neuroblastoma.netlify.app</a></div>
+      <div>Built for GitHub Pages · Reproducible via <code>scripts/train_and_export.py</code></div>
+    </div>
+  </footer>
+
+  <script src="data/model_bundle.js"></script>
+  <script src="assets/app.js"></script>
+</body>
+</html>
